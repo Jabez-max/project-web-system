@@ -826,11 +826,14 @@
                 { id: "EMP-001", name: "Maria Clara", role: "Front Desk Agent", shift: "Morning", bookings: 142, status: "Active" },
                 { id: "EMP-002", name: "Juan Dela Cruz", role: "Reservation Manager", shift: "Morning", bookings: 215, status: "Active" },
                 { id: "EMP-003", name: "Leonor Rivera", role: "Guest Relations", shift: "Night", bookings: 89, status: "Active" },
-                { id: "EMP-004", name: "Crisostomo Ibarra", role: "Concierge", shift: "Night", bookings: 45, status: "Off-Duty" }
+                { id: "EMP-004", name: "Crisostomo Ibarra", role: "Concierge", shift: "Night", bookings: 45, status: "Off-Duty" },
+                { id: "EMP-005", name: "Fiona Leanne Coranez", role: "Front Desk Agent", shift: "Morning", bookings: 0, status: "Active" }
             ];
             
             localStorage.setItem('celestia_staff', JSON.stringify(staffData));
-            document.getElementById('stat-total-staff').innerText = staffData.length;
+            
+            let activeStaffCount = staffData.filter(s => s.status !== 'Terminated' && s.status !== 'Resigned').length;
+            document.getElementById('stat-total-staff').innerText = activeStaffCount;
 
             let totalHandled = 0;
             let topAgent = { name: "N/A", bookings: -1 };
@@ -838,37 +841,51 @@
             let tableHTML = '';
             staffData.forEach((staff, index) => {
                 totalHandled += staff.bookings;
-                if(staff.bookings > topAgent.bookings) {
+                
+                if(staff.status !== 'Terminated' && staff.status !== 'Resigned' && staff.bookings > topAgent.bookings) {
                     topAgent = staff;
                 }
 
                 let statusColor = '#28a745';
                 if(staff.status === 'Off-Duty') statusColor = '#f39c12';
                 if(staff.status === 'Suspended') statusColor = '#c62828';
+                if(staff.status === 'Terminated' || staff.status === 'Resigned') statusColor = '#666666';
+                
+                let actionButtons = '';
+                let bookingDisplay = '';
+
+                if (staff.status === 'Terminated' || staff.status === 'Resigned') {
+                    actionButtons = `<span style="color: #666666; font-size: 0.8rem; font-weight: bold;">NO ACCESS</span>`;
+                    bookingDisplay = `<span style="color: #666666; font-weight: bold;">${staff.bookings}</span>`;
+                } else {
+                    actionButtons = `
+                        <div style="display: flex; gap: 6px; flex-wrap: nowrap;">
+                            <button style="background: #1a2332; color: #fff; border: none; border-radius: 4px; padding: 6px 10px; font-size: 0.75rem; cursor: pointer; white-space: nowrap;" onclick="toggleStaffShift(${index})">🔄 Shift</button>
+                            <button style="background: #b88b4a; color: #fff; border: none; border-radius: 4px; padding: 6px 10px; font-size: 0.75rem; cursor: pointer; white-space: nowrap;" onclick="toggleStaffStatus(${index})">⚙️ Status</button>
+                            <button style="background: #a10022; color: #fff; border: none; border-radius: 4px; padding: 6px 10px; font-size: 0.75rem; cursor: pointer; white-space: nowrap;" onclick="terminateStaff(${index})">❌ Remove</button>
+                        </div>
+                    `;
+                    bookingDisplay = `<span style="color: #b88b4a; font-weight: bold;">${staff.bookings}</span>`;
+                }
                 
                 tableHTML += `
                     <tr>
-                        <td style="font-weight: bold;">${staff.id}</td>
-                        <td><strong>${staff.name}</strong></td>
-                        <td>${staff.role}</td>
-                        <td>${staff.shift}</td>
-                        <td style="color: #b88b4a; font-weight: bold;">${staff.bookings}</td>
+                        <td style="font-weight: bold; color: ${staff.status === 'Terminated' || staff.status === 'Resigned' ? '#888' : '#333'};">${staff.id}</td>
+                        <td style="color: ${staff.status === 'Terminated' || staff.status === 'Resigned' ? '#888' : '#333'};"><strong>${staff.name}</strong></td>
+                        <td style="color: ${staff.status === 'Terminated' || staff.status === 'Resigned' ? '#888' : '#333'};">${staff.role}</td>
+                        <td style="color: ${staff.status === 'Terminated' || staff.status === 'Resigned' ? '#888' : '#333'};">${staff.shift}</td>
+                        <td>${bookingDisplay}</td>
                         <td>
                             <span style="background-color: ${statusColor}; color: white; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; font-weight: bold; white-space: nowrap;">
                                 ${staff.status.toUpperCase()}
                             </span>
                         </td>
-                        <td>
-                            <div style="display: flex; gap: 6px; flex-wrap: nowrap;">
-                                <button style="background: #1a2332; color: #fff; border: none; border-radius: 4px; padding: 6px 10px; font-size: 0.75rem; cursor: pointer; white-space: nowrap;" onclick="toggleStaffShift(${index})">🔄 Shift</button>
-                                <button style="background: #b88b4a; color: #fff; border: none; border-radius: 4px; padding: 6px 10px; font-size: 0.75rem; cursor: pointer; white-space: nowrap;" onclick="toggleStaffStatus(${index})">⚙️ Status</button>
-                            </div>
-                        </td>
+                        <td>${actionButtons}</td>
                     </tr>
                 `;
             });
 
-            document.getElementById('stat-top-agent').innerText = topAgent.name + " (" + topAgent.bookings + ")";
+            document.getElementById('stat-top-agent').innerText = topAgent.name !== "N/A" ? topAgent.name + " (" + topAgent.bookings + ")" : "None";
             document.getElementById('stat-total-handled').innerText = totalHandled;
             staffTable.innerHTML = tableHTML;
         }
@@ -921,6 +938,56 @@
             staffData[index].status = nextStatus;
             localStorage.setItem('celestia_staff', JSON.stringify(staffData));
             loadStaffDirectory();
+        }
+
+        function terminateStaff(index) {
+            let staffData = JSON.parse(localStorage.getItem('celestia_staff')) || [];
+            if(!staffData[index]) return;
+
+            showAdminModal(
+                "Remove Employee", 
+                "Is " + staffData[index].name + " Resigned or Terminated?", 
+                "confirm", 
+                () => {
+                    let reason = prompt("Type 'Resigned' or 'Terminated':", "Resigned");
+                    if (reason) {
+                        let cleanReason = reason.trim().toLowerCase();
+                        if (cleanReason === "resigned" || cleanReason === "terminated") {
+                            staffData[index].status = cleanReason.charAt(0).toUpperCase() + cleanReason.slice(1);
+                            localStorage.setItem('celestia_staff', JSON.stringify(staffData));
+                            loadStaffDirectory();
+                            showAdminModal("Staff Updated", "Employee has been successfully marked as " + staffData[index].status + ".", "success");
+                        } else {
+                            showAdminModal("Invalid Action", "Please explicitly type 'Resigned' or 'Terminated'.", "alert");
+                        }
+                    }
+                }
+            );
+        }
+
+        function autoAssignBookingToAgent() {
+            let staffData = JSON.parse(localStorage.getItem('celestia_staff')) || [];
+
+            let availableAgents = staffData.filter(staff => 
+                staff.status === 'Active' && 
+                (staff.role === 'Front Desk Agent' || staff.role === 'Reservation Manager')
+            );
+
+            if (availableAgents.length > 0) {
+                availableAgents.sort((a, b) => a.bookings - b.bookings);
+                
+                let assignedAgent = availableAgents[0];
+
+                let agentIndex = staffData.findIndex(s => s.id === assignedAgent.id);
+                if (agentIndex !== -1) {
+                    staffData[agentIndex].bookings += 1;
+                    
+                    localStorage.setItem('celestia_staff', JSON.stringify(staffData));
+                    console.log("System Auto-Assigned the new booking to: " + staffData[agentIndex].name);
+                }
+            } else {
+                console.warn("System Alert: No active Front Desk Agent available.");
+            }
         }
 
         function loadAdminSettings() {
