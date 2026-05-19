@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | Celestia Hotel</title>
+    <link rel="stylesheet" href="global.css">
+    <link rel="stylesheet" href="admin.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .admin-modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(26, 35, 50, 0.7);
+            z-index: 99999; 
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        .admin-modal-overlay.show {
+            display: flex;
+            opacity: 1;
+        }
+        .admin-modal-box {
+            background: #fff;
+            padding: 40px 30px;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+            transform: translateY(-20px);
+            transition: transform 0.3s ease;
+            border-top: 6px solid #b88b4a;
+            position: relative;
+            pointer-events: auto; 
+        }
+        .admin-modal-overlay.show .admin-modal-box {
+            transform: translateY(0);
+        }
+        .admin-modal-box h3 { 
+            margin-top: 0; 
+            color: #1a2332; 
+            font-size: 1.6rem; 
+            font-family: 'Times New Roman', serif;
+            margin-bottom: 10px;
+        }
+        .admin-modal-box p { 
+            color: #666; 
+            margin-bottom: 30px; 
+            line-height: 1.6; 
+            font-size: 1rem;
+        }
+        .admin-modal-actions { 
+            display: flex; 
+            justify-content: center; 
+            gap: 15px; 
+        }
+        .admin-modal-actions button {
+            padding: 12px 25px; 
+            border: none; 
+            border-radius: 4px; 
+            font-weight: bold; 
+            cursor: pointer; 
+            transition: 0.2s;
+            font-size: 0.95rem;
+            letter-spacing: 0.5px;
+            position: relative;
+            z-index: 100000;
+        }
+        .btn-modal-cancel { 
+            background: #eaeaea; 
+            color: #555; 
+        }
+        .btn-modal-cancel:hover { background: #d4d4d4; }
+        
+        .btn-modal-ok { 
+            background: #b88b4a; 
+            color: #fff; 
+        }
+        .btn-modal-ok:hover { background: #9c753b; }
+
+        .keycard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .keycard-card {
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            border: 1px solid #eee;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .kc-header {
+            background: #1a2332;
+            color: #d4af37;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .kc-header h3 {
+            margin: 0;
+            font-size: 1.2rem;
+            font-family: 'Times New Roman', serif;
+        }
+        .kc-type {
+            font-size: 0.8rem;
+            color: #fff;
+            background: rgba(212, 175, 55, 0.2);
+            padding: 3px 8px;
+            border-radius: 4px;
+        }
+        .kc-details {
+            padding: 15px 20px;
+            font-size: 0.9rem;
+            color: #444;
+        }
+        .kc-details p {
+            margin: 5px 0;
+        }
+        .kc-status-box {
+            padding: 0 20px 15px 20px;
+        }
+        .status-indicator {
+            text-align: center;
+            padding: 8px;
+            font-weight: bold;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            letter-spacing: 1px;
+        }
+        .status-indicator.granted {
+            background: #e8f5e9;
+            color: #2e7d32;
+            border: 1px solid #c8e6c9;
+        }
+        .status-indicator.denied {
+            background: #ffebee;
+            color: #c62828;
+            border: 1px solid #ffcdd2;
+        }
+        .kc-actions {
+            display: flex;
+            border-top: 1px solid #eee;
+        }
+        .kc-actions button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 0.85rem;
+        }
+        .btn-grant {
+            background: #fafafa;
+            color: #2e7d32;
+            border-right: 1px solid #eee;
+        }
+        .btn-grant:hover {
+            background: #2e7d32;
+            color: #fff;
+        }
+        .btn-deny {
+            background: #fafafa;
+            color: #c62828;
+        }
+        .btn-deny:hover {
+            background: #c62828;
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+
+    <script>
+        if (sessionStorage.getItem('celestia_admin_logged_in') !== 'true') {
+            window.location.href = 'admin-login.html';
+        }
+    </script>
+
+    <div id="admin-custom-modal" class="admin-modal-overlay">
+        <div class="admin-modal-box">
+            <h3 id="admin-modal-title">Notification</h3>
+            <p id="admin-modal-message">Message here.</p>
+            <div class="admin-modal-actions">
+                <button id="admin-modal-cancel" class="btn-modal-cancel" onclick="closeAdminModal()">Cancel</button>
+                <button id="admin-modal-ok" class="btn-modal-ok" onclick="executeModalAction()">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <aside class="admin-sidebar">
+        <div class="admin-brand">CELESTIA<br><span style="font-size: 0.8rem; color: #fff;">ADMINISTRATOR</span></div>
+        <ul class="admin-nav">
+            <li><a href="#" class="active" onclick="switchAdminTab(event, 'sec-overview', 'Dashboard Overview')">📊 Dashboard Overview</a></li>
+            <li><a href="#" onclick="switchAdminTab(event, 'sec-bookings', 'Room Bookings')">🛏️ Room Bookings</a></li>
+            <li><a href="#" onclick="switchAdminTab(event, 'sec-rfp', 'Event RFPs (Requests)')">📝 Event RFPs</a></li>
+            <li><a href="#" onclick="switchAdminTab(event, 'sec-guests', 'Guest Directory')">👥 Guest Directory</a></li>
+            <li><a href="#" onclick="switchAdminTab(event, 'sec-keycards', 'Room Key Cards')">💳 Room Key Cards</a></li>
+            <li><a href="#" onclick="switchAdminTab(event, 'sec-staff', 'Staff Management')">👔 Staff Management</a></li>
+            <li><a href="#" onclick="switchAdminTab(event, 'sec-settings', 'System Settings')">⚙️ System Settings</a></li>
+        </ul>
+        <div class="admin-logout">
+            <a href="#" onclick="showAdminModal('Log Out', 'Are you sure you want to securely log out of the Admin Dashboard?', 'confirm', () => { sessionStorage.removeItem('celestia_admin_logged_in'); window.location.href='admin-login.html'; })">🚪 LOGOUT</a>
+        </div>
+    </aside>
+
+    <main class="admin-main">
+        <header class="admin-header">
+            <h2 id="admin-page-title">Dashboard Overview</h2>
+            <div class="admin-profile">
+                <span>👋 Welcome, Hotel Manager</span>
+            </div>
+        </header>
+
+        <div class="admin-content">
+            
+            <div id="sec-overview" class="admin-section active">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <h3>Total Bookings</h3>
+                        <p class="stat-value" id="stat-total-bookings">0</p>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Active Guests</h3>
+                        <p class="stat-value" id="stat-active-guests">0</p>
+                    </div>
+                    <div class="stat-card" style="border-bottom-color: #28a745;">
+                        <h3>System Status</h3>
+                        <p class="stat-value" style="color: #28a745; font-size: 1.8rem; margin-top: 10px;">ONLINE & SECURE</p>
+                    </div>
+                </div>
+
+                <div style="background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 20px; border: 1px solid #eaeaea;">
+                    <h3 style="margin-top: 0; color: #1a2332; font-family: 'Times New Roman', serif;">Room Popularity Analytics</h3>
+                    <div style="position: relative; height: 300px; width: 100%;">
+                        <canvas id="roomChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <h3>Welcome to Celestia Admin Portal</h3>
+                    <p style="color: #666; line-height: 1.6;">Use the sidebar on the left to navigate through different management modules. You can view all live room bookings, check event inquiries from the RFP forms, manage guest accounts, and adjust system settings.</p>
+                </div>
+            </div>
+
+            <div id="sec-bookings" class="admin-section">
+                <div class="table-container">
+                    <div class="table-header">
+                        <h3>Live Room Reservations</h3>
+                        <button style="padding: 10px 20px; background: #b88b4a; border: none; color: white; font-weight: bold; cursor: pointer; border-radius: 4px; transition: 0.3s;" onclick="refreshBookings(this)">Refresh Data</button>
+                    </div>
+                    
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Ref ID</th>
+                                <th>Guest Details</th>
+                                <th>Room Type</th>
+                                <th>Check-in / Check-out</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-bookings-table">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="sec-rfp" class="admin-section">
+                <div class="table-container">
+                    <div class="table-header">
+                        <h3>Request For Proposals (Inquiries)</h3>
+                        <button style="padding: 10px 20px; background: #1a2332; border: none; color: white; font-weight: bold; cursor: pointer; border-radius: 4px; transition: 0.3s;" onclick="refreshRFPs(this)">Refresh RFPs</button>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Date Submitted</th>
+                                <th>Client Name</th>
+                                <th>Event Type</th>
+                                <th>Target Date</th>
+                                <th>Estimated Pax</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-rfp-table">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="sec-guests" class="admin-section">
+                <div class="table-container">
+                    <div class="table-header">
+                        <h3>Registered Celestia Members</h3>
+                        <button style="padding: 10px 20px; background: #1a2332; border: none; color: white; font-weight: bold; cursor: pointer; border-radius: 4px; transition: 0.3s;" onclick="refreshGuests(this)">Refresh Status</button>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Member ID</th>
+                                <th>Guest Name</th>
+                                <th>Email Address</th>
+                                <th>Tier Level</th>
+                                <th>Total Points</th>
+                                <th>Account Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-guests-table">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="sec-keycards" class="admin-section">
+                <div style="margin-bottom: 30px;">
+                    <p style="color: #666;">Manage physical and digital room access for currently checked-in guests.</p>
+                </div>
+
+                <div class="keycard-grid" id="admin-keycard-grid">
+                </div>
+            </div>
+
+            <div id="sec-staff" class="admin-section">
+                <div class="stats-grid" style="margin-bottom: 20px;">
+                    <div class="stat-card" style="border-bottom-color: #1a2332;">
+                        <h3>Total Active Staff</h3>
+                        <p class="stat-value" id="stat-total-staff">0</p>
+                    </div>
+                    <div class="stat-card" style="border-bottom-color: #b88b4a;">
+                        <h3>Top Booking Agent</h3>
+                        <p class="stat-value" id="stat-top-agent" style="font-size: 1.4rem; color: #b88b4a;">Loading...</p>
+                    </div>
+                    <div class="stat-card" style="border-bottom-color: #28a745;">
+                        <h3>Total Handled Bookings</h3>
+                        <p class="stat-value" id="stat-total-handled">0</p>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <div class="table-header">
+                        <h3>Hotel Employee Directory & Productivity</h3>
+                        <div style="display: flex; gap: 10px;">
+                            <button style="padding: 10px 20px; background: #28a745; border: none; color: white; font-weight: bold; cursor: pointer; border-radius: 4px; transition: 0.3s;" onclick="promptAddNewStaff()">➕ Add Employee</button>
+                            <button style="padding: 10px 20px; background: #1a2332; border: none; color: white; font-weight: bold; cursor: pointer; border-radius: 4px; transition: 0.3s;" onclick="refreshStaff(this)">Refresh Records</button>
+                        </div>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Staff ID</th>
+                                <th>Employee Name</th>
+                                <th>Department / Role</th>
+                                <th>Current Shift</th>
+                                <th>Bookings Handled</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-staff-table">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="sec-settings" class="admin-section">
+                <div class="table-container settings-form">
+                    <h3 style="margin-top: 0; color: #1a2332;">Global Hotel Settings</h3>
+                    <hr style="border:0; border-top:1px solid #eaeaea; margin-bottom: 20px;">
+                    
+                    <label>Hotel Booking Status</label>
+                    <select id="setting-status">
+                        <option value="live">Open for Reservations (Live)</option>
+                        <option value="maintenance">Maintenance Mode (Paused)</option>
+                    </select>
+
+                    <label>Default Tax Rate (%)</label>
+                    <input type="number" id="setting-tax" value="12">
+
+                    <label>Members Discount Rate (%)</label>
+                    <input type="number" id="setting-discount" value="12">
+
+                    <h3 style="margin-top: 40px; color: #1a2332;">Base Room Rates (PHP / Night)</h3>
+                    <hr style="border:0; border-top:1px solid #eaeaea; margin-bottom: 20px;">
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <div>
+                            <label style="font-size: 0.85rem; font-weight: bold;">Classic Deluxe Room</label>
+                            <input type="number" id="price-classic" style="width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px;">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.85rem; font-weight: bold;">Celestia Club Room</label>
+                            <input type="number" id="price-club" style="width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px;">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.85rem; font-weight: bold;">Executive Junior Suite</label>
+                            <input type="number" id="price-exec-jr" style="width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px;">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.85rem; font-weight: bold;">Grand Executive Suite</label>
+                            <input type="number" id="price-grand-exec" style="width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px;">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.85rem; font-weight: bold;">Signature Celestia Suite</label>
+                            <input type="number" id="price-sig" style="width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px;">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.85rem; font-weight: bold;">Royal Penthouse Suite</label>
+                            <input type="number" id="price-royal" style="width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px;">
+                        </div>
+                    </div>
+
+                    <button style="margin-top: 30px; padding: 12px 25px; background: #1a2332; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; letter-spacing: 1px; transition: 0.3s; width: 100%;" onclick="saveAdminSettings(this)">SAVE ALL SETTINGS & PRICES</button>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        let modalCallback = null;
+
+        function showAdminModal(title, message, type, callback = null) {
+            document.getElementById('admin-modal-title').innerText = title;
+            document.getElementById('admin-modal-message').innerText = message;
+            
+            const overlay = document.getElementById('admin-custom-modal');
+            const btnCancel = document.getElementById('admin-modal-cancel');
+            const btnOk = document.getElementById('admin-modal-ok');
+            
+            modalCallback = callback;
+            
+            if (type === 'alert' || type === 'success') {
+                btnCancel.style.display = 'none';
+                btnOk.innerText = 'Got it!';
+                btnOk.style.backgroundColor = type === 'success' ? '#28a745' : '#b88b4a';
+            } else if (type === 'confirm') {
+                btnCancel.style.display = 'inline-block';
+                btnOk.innerText = 'Yes, Proceed';
+                btnOk.style.backgroundColor = '#a10022';
+            }
+            
+            overlay.classList.add('show');
+        }
+
+        function closeAdminModal() {
+            document.getElementById('admin-custom-modal').classList.remove('show');
+            modalCallback = null;
+        }
+
+        function executeModalAction() {
+            if (modalCallback) modalCallback();
+            closeAdminModal();
+        }
+
+        let myChart = null; 
+
+        function loadAnalyticsChart() {
+            if (typeof Chart === 'undefined') {
+                return; 
+            }
+
+            let bookings = JSON.parse(localStorage.getItem('celestia_bookings')) || [];
+            
+            let roomCounts = {
+                "Classic Deluxe Room": 0,
+                "Celestia Club Room": 0,
+                "Executive Junior Suite": 0,
+                "Grand Executive Suite": 0,
+                "Signature Celestia Suite": 0,
+                "Royal Penthouse Suite": 0
+            };
+
+            bookings.forEach(b => {
+                if(b.status !== 'Cancelled' && roomCounts[b.room] !== undefined) {
+                    roomCounts[b.room] += 1;
+                }
+            });
+
+            const ctx = document.getElementById('roomChart');
+            if(!ctx) return;
+
+            if(myChart != null) {
+                myChart.destroy();
+            }
+
+            myChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(roomCounts),
+                    datasets: [{
+                        label: 'Total Active Bookings',
+                        data: Object.values(roomCounts),
+                        backgroundColor: [
+                            'rgba(184, 139, 74, 0.8)',
+                            'rgba(26, 35, 50, 0.8)',
+                            'rgba(184, 139, 74, 0.6)',
+                            'rgba(26, 35, 50, 0.6)',
+                            'rgba(184, 139, 74, 0.4)',
+                            'rgba(26, 35, 50, 0.4)'
+                        ],
+                        borderColor: '#1a2332',
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { 
+                            beginAtZero: true, 
+                            ticks: { stepSize: 1, precision: 0 } 
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        function switchAdminTab(event, sectionId, pageTitle) {
+            event.preventDefault(); 
+
+            document.querySelectorAll('.admin-nav a').forEach(link => {
+                link.classList.remove('active');
+            });
+            
+            event.currentTarget.classList.add('active');
+
+            document.querySelectorAll('.admin-section').forEach(section => {
+                section.classList.remove('active');
+            });
+
+            document.getElementById(sectionId).classList.add('active');
+            document.getElementById('admin-page-title').innerText = pageTitle;
+
+            if(sectionId === 'sec-bookings') loadAdminBookings();
+            if(sectionId === 'sec-overview') {
+                loadAdminBookings();
+                loadAnalyticsChart();
+            }
+            if(sectionId === 'sec-rfp') loadAdminRFPs();
+            if(sectionId === 'sec-guests') loadGuestDirectory();
+            if(sectionId === 'sec-keycards') loadAdminKeycards();
+            if(sectionId === 'sec-staff') loadStaffDirectory();
+        }
+
+        function refreshBookings(btn) {
+            let originalText = btn.innerText;
+            btn.innerText = "Refreshing...";
+            btn.style.opacity = "0.7";
+            setTimeout(() => {
+                autoCompletePastBookings();
+                loadAdminBookings();
+                loadAnalyticsChart();
+                btn.innerText = originalText;
+                btn.style.opacity = "1";
+            }, 600); 
+        }
+
+        function refreshRFPs(btn) {
+            let originalText = btn.innerText;
+            btn.innerText = "Refreshing...";
+            btn.style.opacity = "0.7";
+            setTimeout(() => {
+                loadAdminRFPs();
+                btn.innerText = originalText;
+                btn.style.opacity = "1";
+            }, 600);
+        }
+
+        function refreshGuests(btn) {
+            let originalText = btn.innerText;
+            btn.innerText = "Refreshing...";
+            btn.style.opacity = "0.7";
+            setTimeout(() => {
+                loadGuestDirectory();
+                btn.innerText = originalText;
+                btn.style.opacity = "1";
+            }, 600);
+        }
+
+        function refreshStaff(btn) {
+            let originalText = btn.innerText;
+            btn.innerText = "Refreshing...";
+            btn.style.opacity = "0.7";
+            setTimeout(() => {
+                loadStaffDirectory();
+                btn.innerText = originalText;
+                btn.style.opacity = "1";
+            }, 600);
+        }
+
+        function autoCompletePastBookings() {
+            let bookings = JSON.parse(localStorage.getItem('celestia_bookings')) || [];
+            let today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            let isChanged = false;
+
+            bookings.forEach(booking => {
+                if (booking.status !== 'Cancelled' && booking.status !== 'Completed' && booking.dates) {
+                    let dateParts = booking.dates.includes(' - ') ? booking.dates.split(' - ') : booking.dates.split(' to ');
+                    
+                    if (dateParts.length === 2) {
+                        let checkoutString = dateParts[1].trim();
+                        let formattedDateString = checkoutString.replace(/\//g, ' '); 
+                        let checkoutDate = new Date(formattedDateString);
+                        
+                        if (!isNaN(checkoutDate) && checkoutDate < today) {
+                            booking.status = 'Completed';
+                            isChanged = true;
+                        }
+                    }
+                }
+            });
+
+            if (isChanged) {
+                localStorage.setItem('celestia_bookings', JSON.stringify(bookings));
+            }
+        }
+
+        function loadAdminBookings() {
+            const tableBody = document.getElementById('admin-bookings-table');
+            const totalBookingsDisplay = document.getElementById('stat-total-bookings');
+            const activeGuestsDisplay = document.getElementById('stat-active-guests');
+            
+            let bookings = JSON.parse(localStorage.getItem('celestia_bookings')) || [];
+            
+            if(totalBookingsDisplay) totalBookingsDisplay.innerText = bookings.length;
+            
+            let totalGuestsCount = 0;
+            bookings.forEach(booking => {
+                if (booking.status !== 'Cancelled' && booking.status !== 'Completed' && booking.guests) {
+                    let adultMatch = booking.guests.match(/(\d+)\s*Adult/i);
+                    let adults = adultMatch ? parseInt(adultMatch[1]) : 0;
+                    
+                    let childMatch = booking.guests.match(/(\d+)\s*Child/i);
+                    let children = childMatch ? parseInt(childMatch[1]) : 0;
+                    
+                    totalGuestsCount += (adults + children);
+                }
+            });
+            if(activeGuestsDisplay) activeGuestsDisplay.innerText = totalGuestsCount;
+
+            if (bookings.length === 0 && tableBody) {
+                tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 30px; color: #888;">No recent bookings found. Waiting for guests...</td></tr>`;
+                return;
+            }
+
+            if (tableBody) {
+                let tableHTML = '';
+                bookings.slice().reverse().forEach((booking, index) => {
+                    let currentUser = JSON.parse(localStorage.getItem('celestia_currentUser'));
+                    let guestName = currentUser ? currentUser.name : "Walk-in Guest";
+                    let realIndex = bookings.length - 1 - index;
+
+                    let statusColor = '#28a745'; 
+                    let actionButton = `<button class="btn-action" onclick="cancelBooking(${realIndex})">Cancel</button>`;
+
+                    if (booking.status === 'Cancelled') {
+                        statusColor = '#c62828';
+                        actionButton = `<span style="color: #c62828; font-weight: bold; font-size: 0.8rem;">CANCELLED</span>`;
+                    } else if (booking.status === 'Completed') {
+                        statusColor = '#666666';
+                        actionButton = `<span style="color: #666666; font-weight: bold; font-size: 0.8rem;">FINISHED</span>`;
+                    }
+
+                    let badgeHTML = `<span class="status-badge" style="background-color: ${statusColor}; color: #fff; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; font-weight: bold; letter-spacing: 0.5px;">${booking.status.toUpperCase()}</span>`;
+
+                    tableHTML += `
+                        <tr>
+                            <td style="font-weight: bold;">${booking.id}</td>
+                            <td>
+                                <strong>${guestName}</strong><br>
+                                <span style="font-size: 0.8rem; color: #666;">${booking.guests}</span>
+                            </td>
+                            <td style="color: #b88b4a; font-weight: bold;">${booking.room}</td>
+                            <td style="font-size: 0.9rem;">${booking.dates}</td>
+                            <td style="font-weight: bold;">${booking.total}</td>
+                            <td>${badgeHTML}</td>
+                            <td>${actionButton}</td>
+                        </tr>
+                    `;
+                });
+                tableBody.innerHTML = tableHTML;
+            }
+        }
+
+        function cancelBooking(index) {
+            showAdminModal(
+                "Cancel Booking", 
+                "Are you sure you want to cancel this reservation?", 
+                "confirm", 
+                () => {
+                    let bookings = JSON.parse(localStorage.getItem('celestia_bookings')) || [];
+                    bookings[index].status = "Cancelled"; 
+                    localStorage.setItem('celestia_bookings', JSON.stringify(bookings)); 
+                    loadAdminBookings(); 
+                    loadAnalyticsChart();
+                    loadAdminKeycards();
+                    showAdminModal("Booking Cancelled", "The reservation has been officially cancelled.", "success");
+                }
+            );
+        }
+
+        function loadGuestDirectory() {
+            const guestTable = document.getElementById('admin-guests-table');
+            if (!guestTable) return;
+
+            let allUsers = JSON.parse(localStorage.getItem('celestia_allUsers')) || [];
+            let currentUser = JSON.parse(localStorage.getItem('celestia_currentUser'));
+            
+            if(allUsers.length === 0) {
+                allUsers = [{ id: '2026030704463020', name: 'Jabez Dulay', email: 'jabezdulay695@gmail.com', points: 672, tier: 'CLASSIC' }];
+                localStorage.setItem('celestia_allUsers', JSON.stringify(allUsers));
+            }
+
+            let tableHTML = '';
+
+            allUsers.forEach(user => {
+                let isOnline = currentUser && currentUser.email === user.email;
+                let statusText = isOnline ? "ONLINE" : "OFFLINE";
+                let statusColor = isOnline ? "#28a745" : "#888"; 
+                let pts = user.points || 0;
+                let tier = user.tier || 'CLASSIC';
+
+                tableHTML += `
+                    <tr>
+                        <td>${user.id}</td>
+                        <td><strong>${user.name}</strong></td>
+                        <td>${user.email}</td>
+                        <td><span style="color:#b88b4a; font-weight:bold;">${tier}</span></td>
+                        <td>${pts.toLocaleString()} pts</td>
+                        <td>
+                            <span class="status-badge" style="background-color: ${statusColor}; font-size: 0.8rem; padding: 5px 10px; border-radius: 4px; color: white; font-weight: bold; letter-spacing: 1px;">
+                                ${statusText}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            guestTable.innerHTML = tableHTML;
+        }
+
+        function loadAdminRFPs() {
+            const rfpTableBody = document.getElementById('admin-rfp-table');
+            if (!rfpTableBody) return;
+
+            let rfps = JSON.parse(localStorage.getItem('celestia_rfps')) || [];
+
+            if (rfps.length === 0) {
+                rfpTableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 30px; color: #888;">No pending Event Proposals (RFPs) at the moment.</td></tr>`;
+                return;
+            }
+
+            let tableHTML = '';
+            rfps.slice().reverse().forEach((rfp, index) => {
+                let realIndex = rfps.length - 1 - index;
+                tableHTML += `
+                    <tr>
+                        <td>${rfp.dateSubmitted}</td>
+                        <td><strong>${rfp.clientName}</strong><br><span style="font-size:0.8rem; color:#666;">${rfp.email}</span></td>
+                        <td>${rfp.eventType}</td>
+                        <td>${rfp.targetDate}</td>
+                        <td>${rfp.pax}</td>
+                        <td><span class="status-badge pending" style="background-color: #f39c12; color: #fff; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; font-weight: bold;">PENDING</span></td>
+                        <td>
+                            <button class="btn-action btn-approve" style="background-color: #28a745;" onclick="approveRFP(${realIndex})">Approve</button>
+                            <button class="btn-action" style="background:#888; margin-left: 5px;" onclick="deleteRFP(${realIndex})">Archive</button>
+                        </td>
+                    </tr>
+                `;
+            });
+            rfpTableBody.innerHTML = tableHTML;
+        }
+
+        function approveRFP(index) {
+            showAdminModal(
+                "Proposal Approved! 🎉", 
+                "An automated approval email has been queued and will be sent to the client.", 
+                "success",
+                () => {
+                    let rfps = JSON.parse(localStorage.getItem('celestia_rfps')) || [];
+                    rfps.splice(index, 1);
+                    localStorage.setItem('celestia_rfps', JSON.stringify(rfps));
+                    loadAdminRFPs();
+                }
+            );
+        }
+
+        function deleteRFP(index) {
+            showAdminModal(
+                "Archive Request", 
+                "Are you sure you want to remove this pending inquiry from the list?", 
+                "confirm", 
+                () => {
+                    let rfps = JSON.parse(localStorage.getItem('celestia_rfps')) || [];
+                    rfps.splice(index, 1);
+                    localStorage.setItem('celestia_rfps', JSON.stringify(rfps));
+                    loadAdminRFPs();
+                }
+            );
+        }
+
+        function loadStaffDirectory() {
+            const staffTable = document.getElementById('admin-staff-table');
+            if (!staffTable) return;
+
+            let staffData = JSON.parse(localStorage.getItem('celestia_staff')) || [
+                { id: "EMP-001", name: "Maria Clara", role: "Front Desk Agent", shift: "Morning", bookings: 142, status: "Active" },
+                { id: "EMP-002", name: "Juan Dela Cruz", role: "Reservation Manager", shift: "Morning", bookings: 215, status: "Active" },
+                { id: "EMP-003", name: "Leonor Rivera", role: "Guest Relations", shift: "Night", bookings: 89, status: "Active" },
+                { id: "EMP-004", name: "Crisostomo Ibarra", role: "Concierge", shift: "Night", bookings: 45, status: "Off-Duty" }
+            ];
+            
+            localStorage.setItem('celestia_staff', JSON.stringify(staffData));
+            document.getElementById('stat-total-staff').innerText = staffData.length;
+
+            let totalHandled = 0;
+            let topAgent = { name: "N/A", bookings: -1 };
+
+            let tableHTML = '';
+            staffData.forEach((staff, index) => {
+                totalHandled += staff.bookings;
+                if(staff.bookings > topAgent.bookings) {
+                    topAgent = staff;
+                }
+
+                let statusColor = '#28a745';
+                if(staff.status === 'Off-Duty') statusColor = '#f39c12';
+                if(staff.status === 'Suspended') statusColor = '#c62828';
+                
+                tableHTML += `
+                    <tr>
+                        <td style="font-weight: bold;">${staff.id}</td>
+                        <td><strong>${staff.name}</strong></td>
+                        <td>${staff.role}</td>
+                        <td>${staff.shift}</td>
+                        <td style="color: #b88b4a; font-weight: bold;">${staff.bookings}</td>
+                        <td>
+                            <span style="background-color: ${statusColor}; color: white; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; font-weight: bold; white-space: nowrap;">
+                                ${staff.status.toUpperCase()}
+                            </span>
+                        </td>
+                        <td>
+                            <div style="display: flex; gap: 6px; flex-wrap: nowrap;">
+                                <button style="background: #1a2332; color: #fff; border: none; border-radius: 4px; padding: 6px 10px; font-size: 0.75rem; cursor: pointer; white-space: nowrap;" onclick="toggleStaffShift(${index})">🔄 Shift</button>
+                                <button style="background: #b88b4a; color: #fff; border: none; border-radius: 4px; padding: 6px 10px; font-size: 0.75rem; cursor: pointer; white-space: nowrap;" onclick="toggleStaffStatus(${index})">⚙️ Status</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('stat-top-agent').innerText = topAgent.name + " (" + topAgent.bookings + ")";
+            document.getElementById('stat-total-handled').innerText = totalHandled;
+            staffTable.innerHTML = tableHTML;
+        }
+
+        function promptAddNewStaff() {
+            let name = prompt("Enter Employee Full Name:");
+            if (!name) return;
+            let role = prompt("Enter Role/Position (e.g., Front Desk Agent, Housekeeping):");
+            if (!role) return;
+            let shift = prompt("Enter Shift (Morning or Night):", "Morning");
+            if (!shift) return;
+
+            let staffData = JSON.parse(localStorage.getItem('celestia_staff')) || [];
+            let newId = "EMP-00" + (staffData.length + 1);
+
+            staffData.push({
+                id: newId,
+                name: name,
+                role: role,
+                shift: shift,
+                bookings: 0,
+                status: "Active"
+            });
+
+            localStorage.setItem('celestia_staff', JSON.stringify(staffData));
+            loadStaffDirectory();
+            showAdminModal("Staff Added", name + " has been successfully added to the system directory.", "success");
+        }
+
+        function toggleStaffShift(index) {
+            let staffData = JSON.parse(localStorage.getItem('celestia_staff')) || [];
+            if(!staffData[index]) return;
+
+            staffData[index].shift = staffData[index].shift === 'Morning' ? 'Night' : 'Morning';
+            localStorage.setItem('celestia_staff', JSON.stringify(staffData));
+            loadStaffDirectory();
+        }
+
+        function toggleStaffStatus(index) {
+            let staffData = JSON.parse(localStorage.getItem('celestia_staff')) || [];
+            if(!staffData[index]) return;
+
+            let current = staffData[index].status;
+            let nextStatus = "Active";
+
+            if (current === "Active") nextStatus = "Off-Duty";
+            else if (current === "Off-Duty") nextStatus = "Suspended";
+            else nextStatus = "Active";
+
+            staffData[index].status = nextStatus;
+            localStorage.setItem('celestia_staff', JSON.stringify(staffData));
+            loadStaffDirectory();
+        }
+
+        function loadAdminSettings() {
+            let settings = JSON.parse(localStorage.getItem('celestia_settings')) || { status: 'live', tax: 12, discount: 12 };
+            document.getElementById('setting-status').value = settings.status;
+            document.getElementById('setting-tax').value = settings.tax;
+            document.getElementById('setting-discount').value = settings.discount;
+
+            let prices = JSON.parse(localStorage.getItem('celestia_room_prices')) || {
+                classic: 8500,
+                club: 11200,
+                execJr: 15000,
+                grandExec: 18500,
+                signature: 64000,
+                royal: 27500 
+            };
+            document.getElementById('price-classic').value = prices.classic;
+            document.getElementById('price-club').value = prices.club;
+            document.getElementById('price-exec-jr').value = prices.execJr;
+            document.getElementById('price-grand-exec').value = prices.grandExec;
+            document.getElementById('price-sig').value = prices.signature;
+            document.getElementById('price-royal').value = prices.royal;
+        }
+
+        function saveAdminSettings(btn) {
+            let originalText = btn.innerText;
+            btn.innerText = "SAVING...";
+            btn.style.opacity = "0.7";
+
+            setTimeout(() => {
+                let newSettings = {
+                    status: document.getElementById('setting-status').value,
+                    tax: parseInt(document.getElementById('setting-tax').value),
+                    discount: parseInt(document.getElementById('setting-discount').value)
+                };
+                localStorage.setItem('celestia_settings', JSON.stringify(newSettings));
+
+                let newPrices = {
+                    classic: parseInt(document.getElementById('price-classic').value),
+                    club: parseInt(document.getElementById('price-club').value),
+                    execJr: parseInt(document.getElementById('price-exec-jr').value),
+                    grandExec: parseInt(document.getElementById('price-grand-exec').value),
+                    signature: parseInt(document.getElementById('price-sig').value),
+                    royal: parseInt(document.getElementById('price-royal').value)
+                };
+                localStorage.setItem('celestia_room_prices', JSON.stringify(newPrices));
+
+                showAdminModal("Settings Saved", "System Configurations and Room Rates successfully updated!", "success");
+                
+                btn.innerText = originalText;
+                btn.style.opacity = "1";
+            }, 600);
+        }
+
+        function loadAdminKeycards() {
+            const grid = document.getElementById('admin-keycard-grid');
+            if (!grid) return;
+
+            let bookings = JSON.parse(localStorage.getItem('celestia_bookings')) || [];
+            let activeBookings = bookings.filter(b => b.status !== 'Cancelled' && b.status !== 'Completed');
+
+            if (activeBookings.length === 0) {
+                grid.innerHTML = '<p style="color:#888; grid-column: 1 / -1; text-align: center; padding: 20px;">No active room key cards available. Waiting for guest check-ins.</p>';
+                return;
+            }
+
+            let currentUser = JSON.parse(localStorage.getItem('celestia_currentUser'));
+            let guestName = currentUser ? currentUser.name : "Walk-in Guest";
+
+            let cardsHTML = '';
+            activeBookings.forEach((booking, index) => {
+                let roomNum = 101 + index; 
+                let dateParts = booking.dates.includes(' - ') ? booking.dates.split(' - ') : booking.dates.split(' to ');
+                let checkIn = dateParts[0] || 'TBD';
+                let checkOut = dateParts[1] || 'TBD';
+
+                cardsHTML += `
+                <div class="keycard-card">
+                    <div class="kc-header">
+                        <h3>Room ${roomNum}</h3>
+                        <span class="kc-type">${booking.room}</span>
+                    </div>
+                    <div class="kc-details">
+                        <p><strong>Guest:</strong> ${guestName}</p>
+                        <p><strong>Check-in:</strong> ${checkIn}</p>
+                        <p><strong>Check-out:</strong> ${checkOut}</p>
+                    </div>
+                    <div class="kc-status-box">
+                        <div id="status-${roomNum}" class="status-indicator granted">ACCESS GRANTED</div>
+                    </div>
+                    <div class="kc-actions">
+                        <button class="btn-grant" onclick="updateKeyAccess('${roomNum}', true)">GRANT</button>
+                        <button class="btn-deny" onclick="updateKeyAccess('${roomNum}', false)">DENY</button>
+                    </div>
+                </div>
+                `;
+            });
+
+            grid.innerHTML = cardsHTML;
+        }
+
+        function updateKeyAccess(roomNumber, isGranted) {
+            const statusElement = document.getElementById('status-' + roomNumber);
+            
+            if (isGranted) {
+                statusElement.innerText = 'ACCESS GRANTED';
+                statusElement.className = 'status-indicator granted';
+                showAdminModal('Key Card Activated', 'RFID Key Card for Room ' + roomNumber + ' has been successfully GRANTED.', 'success');
+            } else {
+                statusElement.innerText = 'ACCESS DENIED';
+                statusElement.className = 'status-indicator denied';
+                showAdminModal('Key Card Deactivated', 'RFID Key Card for Room ' + roomNumber + ' is now DENIED and restricted.', 'alert');
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            autoCompletePastBookings();
+            loadAdminBookings();
+            loadAdminRFPs();
+            loadAdminSettings();
+            loadGuestDirectory(); 
+            loadAdminKeycards();
+            loadStaffDirectory();
+            loadAnalyticsChart();
+        });
+    </script>
+</body>
+</html>

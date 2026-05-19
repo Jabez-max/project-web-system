@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Celestia Lounge</title>
+    <style>
+        body {
+            background-color: #1a2332;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        h3 {
+            color: #d4af37;
+            margin-bottom: 5px;
+            font-family: 'Times New Roman', serif;
+        }
+        p {
+            font-size: 0.9rem;
+            color: #ccc;
+            margin-bottom: 20px;
+        }
+        button {
+            padding: 10px 20px;
+            background: #d4af37;
+            color: #1a2332;
+            border: none;
+            border-radius: 5px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        button:hover {
+            background: #fff;
+        }
+    </style>
+</head>
+<body>
+    <h3>Celestia Hotel Lounge</h3>
+    <p>Now Playing: Refined Jazz Experience</p>
+    
+    <audio id="popout-bgm" autoplay loop>
+        <source src="Refined Jazz Experience in a Luxury Hotel Lobby ✨ A Tranquil Setting for Reflection & Socializing.mp3" type="audio/mpeg">
+    </audio>
+
+    <button onclick="togglePopoutMusic()" id="playPauseBtn">Pause Music</button>
+
+    <script>
+        const bgMusic = document.getElementById("popout-bgm");
+        const btn = document.getElementById("playPauseBtn");
+
+        function togglePopoutMusic() {
+            if (bgMusic.paused) {
+                bgMusic.play();
+                btn.innerText = "Pause Music";
+            } else {
+                bgMusic.pause();
+                btn.innerText = "Play Music";
+            }
+        }
+    </script>
+</body>
+</html>
