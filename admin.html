@@ -565,6 +565,7 @@
             btn.style.opacity = "0.7";
             setTimeout(() => {
                 autoCompletePastBookings();
+                syncUnassignedBookings();
                 loadAdminBookings();
                 loadAnalyticsChart();
                 btn.innerText = originalText;
@@ -599,6 +600,7 @@
             btn.innerText = "Refreshing...";
             btn.style.opacity = "0.7";
             setTimeout(() => {
+                syncUnassignedBookings();
                 loadStaffDirectory();
                 btn.innerText = originalText;
                 btn.style.opacity = "1";
@@ -631,6 +633,38 @@
 
             if (isChanged) {
                 localStorage.setItem('celestia_bookings', JSON.stringify(bookings));
+            }
+        }
+
+        function syncUnassignedBookings() {
+            let bookings = JSON.parse(localStorage.getItem('celestia_bookings')) || [];
+            let staffData = JSON.parse(localStorage.getItem('celestia_staff')) || [];
+            let isUpdated = false;
+
+            bookings.forEach(booking => {
+                if (booking.status !== 'Cancelled' && booking.status !== 'Completed' && !booking.assignedAgent) {
+                    let availableAgents = staffData.filter(staff => 
+                        staff.status === 'Active' && 
+                        (staff.role === 'Front Desk Agent' || staff.role === 'Reservation Manager')
+                    );
+
+                    if (availableAgents.length > 0) {
+                        availableAgents.sort((a, b) => a.bookings - b.bookings);
+                        let chosenAgent = availableAgents[0];
+
+                        let agentIndex = staffData.findIndex(s => s.id === chosenAgent.id);
+                        if (agentIndex !== -1) {
+                            staffData[agentIndex].bookings += 1;
+                            booking.assignedAgent = staffData[agentIndex].name;
+                            isUpdated = true;
+                        }
+                    }
+                }
+            });
+
+            if (isUpdated) {
+                localStorage.setItem('celestia_bookings', JSON.stringify(bookings));
+                localStorage.setItem('celestia_staff', JSON.stringify(staffData));
             }
         }
 
@@ -667,6 +701,10 @@
                 bookings.slice().reverse().forEach((booking, index) => {
                     let currentUser = JSON.parse(localStorage.getItem('celestia_currentUser'));
                     let guestName = currentUser ? currentUser.name : "Walk-in Guest";
+                    if (booking.guests && booking.guests.includes('Dulay')) {
+                        guestName = "Jabez Dulay";
+                    }
+
                     let realIndex = bookings.length - 1 - index;
 
                     let statusColor = '#28a745'; 
@@ -682,6 +720,8 @@
 
                     let badgeHTML = `<span class="status-badge" style="background-color: ${statusColor}; color: #fff; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; font-weight: bold; letter-spacing: 0.5px;">${booking.status.toUpperCase()}</span>`;
 
+                    let agentLabel = booking.assignedAgent ? `<br><span style="font-size: 0.75rem; color: #b88b4a;">Handled by: ${booking.assignedAgent}</span>` : '';
+
                     tableHTML += `
                         <tr>
                             <td style="font-weight: bold;">${booking.id}</td>
@@ -689,7 +729,7 @@
                                 <strong>${guestName}</strong><br>
                                 <span style="font-size: 0.8rem; color: #666;">${booking.guests}</span>
                             </td>
-                            <td style="color: #b88b4a; font-weight: bold;">${booking.room}</td>
+                            <td style="color: #b88b4a; font-weight: bold;">${booking.room}${agentLabel}</td>
                             <td style="font-size: 0.9rem;">${booking.dates}</td>
                             <td style="font-weight: bold;">${booking.total}</td>
                             <td>${badgeHTML}</td>
@@ -827,7 +867,7 @@
                 { id: "EMP-002", name: "Juan Dela Cruz", role: "Reservation Manager", shift: "Morning", bookings: 215, status: "Active" },
                 { id: "EMP-003", name: "Leonor Rivera", role: "Guest Relations", shift: "Night", bookings: 89, status: "Active" },
                 { id: "EMP-004", name: "Crisostomo Ibarra", role: "Concierge", shift: "Night", bookings: 45, status: "Off-Duty" },
-                { id: "EMP-005", name: "Fiona Leanne Coranez", role: "Front Desk Agent", shift: "Morning", bookings: 0, status: "Active" }
+                { id: "EMP-005", name: "Fionna Leanne Coranez", role: "Front Desk Agent", shift: "Night", bookings: 0, status: "Active" }
             ];
             
             localStorage.setItem('celestia_staff', JSON.stringify(staffData));
@@ -893,9 +933,9 @@
         function promptAddNewStaff() {
             let name = prompt("Enter Employee Full Name:");
             if (!name) return;
-            let role = prompt("Enter Role/Position (e.g., Front Desk Agent, Housekeeping):");
+            let role = prompt("Enter Role/Position:");
             if (!role) return;
-            let shift = prompt("Enter Shift (Morning or Night):", "Morning");
+            let shift = prompt("Enter Shift:", "Morning");
             if (!shift) return;
 
             let staffData = JSON.parse(localStorage.getItem('celestia_staff')) || [];
@@ -983,10 +1023,7 @@
                     staffData[agentIndex].bookings += 1;
                     
                     localStorage.setItem('celestia_staff', JSON.stringify(staffData));
-                    console.log("System Auto-Assigned the new booking to: " + staffData[agentIndex].name);
                 }
-            } else {
-                console.warn("System Alert: No active Front Desk Agent available.");
             }
         }
 
@@ -1105,6 +1142,7 @@
 
         window.addEventListener('DOMContentLoaded', () => {
             autoCompletePastBookings();
+            syncUnassignedBookings(); 
             loadAdminBookings();
             loadAdminRFPs();
             loadAdminSettings();
