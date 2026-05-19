@@ -353,6 +353,7 @@
                     <div class="table-header">
                         <h3>Hotel Employee Directory & Productivity</h3>
                         <div style="display: flex; gap: 10px;">
+                            <button style="padding: 10px 20px; background: #b88b4a; border: none; color: white; font-weight: bold; cursor: pointer; border-radius: 4px; transition: 0.3s;" onclick="simulateNewBooking()">🛎️ Simulate Booking</button>
                             <button style="padding: 10px 20px; background: #28a745; border: none; color: white; font-weight: bold; cursor: pointer; border-radius: 4px; transition: 0.3s;" onclick="promptAddNewStaff()">➕ Add Employee</button>
                             <button style="padding: 10px 20px; background: #1a2332; border: none; color: white; font-weight: bold; cursor: pointer; border-radius: 4px; transition: 0.3s;" onclick="refreshStaff(this)">Refresh Records</button>
                         </div>
@@ -668,6 +669,12 @@
             }
         }
 
+        function simulateNewBooking() {
+            autoAssignBookingToAgent(); 
+            loadStaffDirectory(); 
+            showAdminModal("New Booking Received!", "A simulated booking just arrived. The system automatically assigned it to the available agent with the lowest load.", "success");
+        }
+
         function loadAdminBookings() {
             const tableBody = document.getElementById('admin-bookings-table');
             const totalBookingsDisplay = document.getElementById('stat-total-bookings');
@@ -699,11 +706,7 @@
             if (tableBody) {
                 let tableHTML = '';
                 bookings.slice().reverse().forEach((booking, index) => {
-                    let currentUser = JSON.parse(localStorage.getItem('celestia_currentUser'));
-                    let guestName = currentUser ? currentUser.name : "Walk-in Guest";
-                    if (booking.guests && booking.guests.includes('Dulay')) {
-                        guestName = "Jabez Dulay";
-                    }
+                    let guestName = booking.guestName || booking.name || "Jabez Dulay";
 
                     let realIndex = bookings.length - 1 - index;
 
@@ -1091,15 +1094,13 @@
                 return;
             }
 
-            let currentUser = JSON.parse(localStorage.getItem('celestia_currentUser'));
-            let guestName = currentUser ? currentUser.name : "Walk-in Guest";
-
             let cardsHTML = '';
             activeBookings.forEach((booking, index) => {
                 let roomNum = 101 + index; 
                 let dateParts = booking.dates.includes(' - ') ? booking.dates.split(' - ') : booking.dates.split(' to ');
                 let checkIn = dateParts[0] || 'TBD';
                 let checkOut = dateParts[1] || 'TBD';
+                let guestName = booking.guestName || booking.name || "Jabez Dulay";
 
                 cardsHTML += `
                 <div class="keycard-card">
@@ -1131,11 +1132,11 @@
             
             if (isGranted) {
                 statusElement.innerText = 'ACCESS GRANTED';
-                statusElement.className = 'status-indicator granted';
+                statusElement.className = 'admin-status-indicator granted';
                 showAdminModal('Key Card Activated', 'RFID Key Card for Room ' + roomNumber + ' has been successfully GRANTED.', 'success');
             } else {
                 statusElement.innerText = 'ACCESS DENIED';
-                statusElement.className = 'status-indicator denied';
+                statusElement.className = 'admin-status-indicator denied';
                 showAdminModal('Key Card Deactivated', 'RFID Key Card for Room ' + roomNumber + ' is now DENIED and restricted.', 'alert');
             }
         }
