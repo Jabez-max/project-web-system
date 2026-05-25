@@ -176,6 +176,11 @@
             background: #c62828;
             color: #fff;
         }
+        
+        .stat-value.revenue {
+            font-size: 1.5rem !important; 
+            color: #b88b4a !important;
+        }
     </style>
 </head>
 <body>
@@ -202,6 +207,7 @@
         <ul class="admin-nav">
             <li><a href="#" class="active" onclick="switchAdminTab(event, 'sec-overview', 'Dashboard Overview')">📊 Dashboard Overview</a></li>
             <li><a href="#" onclick="switchAdminTab(event, 'sec-bookings', 'Room Bookings')">🛏️ Room Bookings</a></li>
+            <li><a href="#" onclick="switchAdminTab(event, 'sec-rooms', 'Housekeeping & Status')">🧹 Room Status</a></li>
             <li><a href="#" onclick="switchAdminTab(event, 'sec-rfp', 'Event RFPs (Requests)')">📝 Event RFPs</a></li>
             <li><a href="#" onclick="switchAdminTab(event, 'sec-guests', 'Guest Directory')">👥 Guest Directory</a></li>
             <li><a href="#" onclick="switchAdminTab(event, 'sec-keycards', 'Room Key Cards')">💳 Room Key Cards</a></li>
@@ -229,13 +235,17 @@
                         <h3>Total Bookings</h3>
                         <p class="stat-value" id="stat-total-bookings">0</p>
                     </div>
+                    <div class="stat-card" style="border-bottom-color: #b88b4a;">
+                        <h3>Total Revenue</h3>
+                        <p class="stat-value revenue" id="stat-total-revenue">PHP 0.00</p>
+                    </div>
                     <div class="stat-card">
                         <h3>Active Guests</h3>
                         <p class="stat-value" id="stat-active-guests">0</p>
                     </div>
                     <div class="stat-card" style="border-bottom-color: #28a745;">
                         <h3>System Status</h3>
-                        <p class="stat-value" style="color: #28a745; font-size: 1.8rem; margin-top: 10px;">ONLINE & SECURE</p>
+                        <p class="stat-value" style="color: #28a745; font-size: 1.6rem; margin-top: 10px;">ONLINE & SECURE</p>
                     </div>
                 </div>
 
@@ -248,7 +258,7 @@
 
                 <div class="table-container">
                     <h3>Welcome to Celestia Admin Portal</h3>
-                    <p style="color: #666; line-height: 1.6;">Use the sidebar on the left to navigate through different management modules. You can view all live room bookings, check event inquiries from the RFP forms, manage guest accounts, and adjust system settings.</p>
+                    <p style="color: #666; line-height: 1.6;">Use the sidebar on the left to navigate through different management modules. You can view all live room bookings, manage room housekeeping statuses, check event inquiries from the RFP forms, manage guest accounts, and adjust system settings.</p>
                 </div>
             </div>
 
@@ -272,6 +282,27 @@
                             </tr>
                         </thead>
                         <tbody id="admin-bookings-table">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="sec-rooms" class="admin-section">
+                <div class="table-container">
+                    <div class="table-header">
+                        <h3>Housekeeping & Room Status Management</h3>
+                        <button style="padding: 10px 20px; background: #1a2332; border: none; color: white; font-weight: bold; cursor: pointer; border-radius: 4px; transition: 0.3s;" onclick="loadRoomStatus()">Refresh Status</button>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Room Number</th>
+                                <th>Room Type</th>
+                                <th>Current Status</th>
+                                <th>Update Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-rooms-table">
                             </tbody>
                     </table>
                 </div>
@@ -554,6 +585,7 @@
                 loadAdminBookings();
                 loadAnalyticsChart();
             }
+            if(sectionId === 'sec-rooms') loadRoomStatus();
             if(sectionId === 'sec-rfp') loadAdminRFPs();
             if(sectionId === 'sec-guests') loadGuestDirectory();
             if(sectionId === 'sec-keycards') loadAdminKeycards();
@@ -679,24 +711,38 @@
             const tableBody = document.getElementById('admin-bookings-table');
             const totalBookingsDisplay = document.getElementById('stat-total-bookings');
             const activeGuestsDisplay = document.getElementById('stat-active-guests');
+            const revenueDisplay = document.getElementById('stat-total-revenue');
             
             let bookings = JSON.parse(localStorage.getItem('celestia_bookings')) || [];
             
             if(totalBookingsDisplay) totalBookingsDisplay.innerText = bookings.length;
             
             let totalGuestsCount = 0;
+            let totalRevenue = 0;
+
             bookings.forEach(booking => {
-                if (booking.status !== 'Cancelled' && booking.status !== 'Completed' && booking.guests) {
-                    let adultMatch = booking.guests.match(/(\d+)\s*Adult/i);
-                    let adults = adultMatch ? parseInt(adultMatch[1]) : 0;
-                    
-                    let childMatch = booking.guests.match(/(\d+)\s*Child/i);
-                    let children = childMatch ? parseInt(childMatch[1]) : 0;
-                    
-                    totalGuestsCount += (adults + children);
+                if (booking.status !== 'Cancelled') {
+                    // Count Guests
+                    if (booking.status !== 'Completed' && booking.guests) {
+                        let adultMatch = booking.guests.match(/(\d+)\s*Adult/i);
+                        let adults = adultMatch ? parseInt(adultMatch[1]) : 0;
+                        let childMatch = booking.guests.match(/(\d+)\s*Child/i);
+                        let children = childMatch ? parseInt(childMatch[1]) : 0;
+                        totalGuestsCount += (adults + children);
+                    }
+
+                    // Calculate Revenue (Strip PHP and commas, convert to float)
+                    if (booking.total) {
+                        let amountVal = parseFloat(booking.total.replace(/[^0-9.-]+/g,""));
+                        if (!isNaN(amountVal)) {
+                            totalRevenue += amountVal;
+                        }
+                    }
                 }
             });
+            
             if(activeGuestsDisplay) activeGuestsDisplay.innerText = totalGuestsCount;
+            if(revenueDisplay) revenueDisplay.innerText = "PHP " + totalRevenue.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
             if (bookings.length === 0 && tableBody) {
                 tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 30px; color: #888;">No recent bookings found. Waiting for guests...</td></tr>`;
@@ -759,6 +805,69 @@
                     showAdminModal("Booking Cancelled", "The reservation has been officially cancelled.", "success");
                 }
             );
+        }
+
+        // NEW FUNCTION: Load Room Status / Housekeeping
+        function loadRoomStatus() {
+            const tableBody = document.getElementById('admin-rooms-table');
+            if (!tableBody) return;
+
+            let rooms = JSON.parse(localStorage.getItem('celestia_rooms'));
+            if (!rooms || rooms.length === 0) {
+                // Initialize default rooms if empty
+                rooms = [
+                    { num: "101", type: "Classic Deluxe Room", status: "Available" },
+                    { num: "102", type: "Classic Deluxe Room", status: "Occupied" },
+                    { num: "103", type: "Classic Deluxe Room", status: "For Cleaning" },
+                    { num: "201", type: "Celestia Club Room", status: "Available" },
+                    { num: "202", type: "Celestia Club Room", status: "Maintenance" },
+                    { num: "301", type: "Executive Junior Suite", status: "Available" },
+                    { num: "401", type: "Grand Executive Suite", status: "Occupied" },
+                    { num: "501", type: "Signature Celestia Suite", status: "Available" },
+                    { num: "601", type: "Royal Penthouse Suite", status: "Available" }
+                ];
+                localStorage.setItem('celestia_rooms', JSON.stringify(rooms));
+            }
+
+            let tableHTML = '';
+            rooms.forEach((room, index) => {
+                let statusColor = '#28a745'; // Available
+                if (room.status === 'Occupied') statusColor = '#1a2332';
+                if (room.status === 'For Cleaning') statusColor = '#f39c12';
+                if (room.status === 'Maintenance') statusColor = '#c62828';
+
+                tableHTML += `
+                    <tr>
+                        <td style="font-weight: bold; font-size: 1.1rem;">${room.num}</td>
+                        <td style="color: #b88b4a; font-weight: bold;">${room.type}</td>
+                        <td>
+                            <span style="background-color: ${statusColor}; color: white; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; font-weight: bold;">
+                                ${room.status.toUpperCase()}
+                            </span>
+                        </td>
+                        <td>
+                            <select onchange="changeRoomStatus(${index}, this.value)" style="padding: 6px; border-radius: 4px; border: 1px solid #ccc; font-weight: bold; cursor: pointer; outline: none;">
+                                <option value="" disabled selected>Update Status...</option>
+                                <option value="Available">🟢 Set Available</option>
+                                <option value="Occupied">🔵 Set Occupied</option>
+                                <option value="For Cleaning">🧹 For Cleaning</option>
+                                <option value="Maintenance">🛠️ Maintenance</option>
+                            </select>
+                        </td>
+                    </tr>
+                `;
+            });
+            tableBody.innerHTML = tableHTML;
+        }
+
+        // NEW FUNCTION: Change Room Status
+        function changeRoomStatus(index, newStatus) {
+            if (!newStatus) return;
+            let rooms = JSON.parse(localStorage.getItem('celestia_rooms')) || [];
+            rooms[index].status = newStatus;
+            localStorage.setItem('celestia_rooms', JSON.stringify(rooms));
+            loadRoomStatus();
+            showAdminModal("Status Updated", "Room " + rooms[index].num + " has been marked as " + newStatus + ".", "success");
         }
 
         function loadGuestDirectory() {
@@ -1145,6 +1254,7 @@
             autoCompletePastBookings();
             syncUnassignedBookings(); 
             loadAdminBookings();
+            loadRoomStatus(); // Load housekepeing data
             loadAdminRFPs();
             loadAdminSettings();
             loadGuestDirectory(); 
