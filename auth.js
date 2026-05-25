@@ -18,6 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // REGISTRATION (Papunta sa PHP)
     const registerForm = document.getElementById('register-form');
     if (registerForm) {
         registerForm.addEventListener('submit', (e) => {
@@ -26,22 +27,27 @@ document.addEventListener('DOMContentLoaded', () => {
             const email = document.getElementById('reg-email').value;
             const password = document.getElementById('reg-password').value;
 
-            let users = JSON.parse(localStorage.getItem('celestia_users')) || [];
-            const userExists = users.find(u => u.email === email);
-
-            if (userExists) {
-                alert('Email is already registered. Please log in.');
-            } else {
-                users.push({ name, email, password });
-                localStorage.setItem('celestia_users', JSON.stringify(users));
-                alert('Registration successful! Please log in to continue.');
-                registerBox.classList.add('hidden');
-                loginBox.classList.remove('hidden');
-                registerForm.reset();
-            }
+            fetch('http://localhost/celestia-api/register.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email, password })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    alert(data.message);
+                    registerBox.classList.add('hidden');
+                    loginBox.classList.remove('hidden');
+                    registerForm.reset();
+                } else {
+                    alert('Error: ' + data.message);
+                }
+            })
+            .catch(err => console.error('Error:', err));
         });
     }
 
+    // LOGIN (Papunta sa PHP)
     const loginForm = document.getElementById('login-form');
     if (loginForm) {
         loginForm.addEventListener('submit', (e) => {
@@ -49,15 +55,23 @@ document.addEventListener('DOMContentLoaded', () => {
             const email = document.getElementById('login-email').value;
             const password = document.getElementById('login-password').value;
 
-            let users = JSON.parse(localStorage.getItem('celestia_users')) || [];
-            const user = users.find(u => u.email === email && u.password === password);
-
-            if (user) {
-                localStorage.setItem('celestia_currentUser', JSON.stringify({ name: user.name, email: user.email }));
-                window.location.href = 'index.html';
-            } else {
-                alert('Invalid email or password. Please try again.');
-            }
+            // Kailangan mo pa ring gawin ang login.php sa XAMPP
+            fetch('http://localhost/celestia-api/login.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    // I-save lang ang session sa browser nang simple
+                    localStorage.setItem('celestia_user', JSON.stringify(data.user));
+                    window.location.href = 'index.html';
+                } else {
+                    alert(data.message);
+                }
+            })
+            .catch(err => console.error('Error:', err));
         });
     }
 });
